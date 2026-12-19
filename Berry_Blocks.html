@@ -7,7 +7,7 @@ header,section,footer,nav{display:flex;align-items:center;justify-content:space-
 i{display:block;background:#eeeaff;position:relative;pointer-events:none}#grid i:nth-child(3n){background:#ebe5fb}
 i.piece{background:var(--p)!important;border:2px solid #75405e99;box-shadow:inset 3px 3px #ffffff92,inset -3px -3px #63285830;border-radius:4px}
 .piece:before{content:"";position:absolute;top:14%;left:13%;width:21%;height:12%;background:#fff9}
-i.preview{opacity:.58;outline:2px dashed #75405e;outline-offset:-3px}i.bad{background:#ff9aaa!important}
+i.preview{opacity:.58;outline:2px dashed #75405e;outline-offset:-3px}
 nav{margin-top:10px}nav button{width:33%;aspect-ratio:1.42;display:grid;place-items:center;padding:5px;touch-action:none}nav button.selected{background:#ffbcd8;border-color:#ad3568}nav button:disabled{opacity:.55}nav div{display:grid;gap:1px;pointer-events:none}nav i{background:none}nav i.piece{border-width:1px;box-shadow:inset 2px 2px #fff9,inset -2px -2px #63285833}
 footer{justify-content:center;font:600 13px system-ui;padding:10px 0 4px;text-align:center;min-height:34px}
 dialog{background:#fff2f7;border:3px solid #70465e;color:inherit;width:min(310px,85vw);text-align:center;box-shadow:5px 5px #b481a6;padding:8px 8px 20px;overflow:visible}dialog::backdrop{background:#67486d50}dialog div{background:#dd76a3;color:white;line-height:32px}dialog canvas{width:80px;margin:-10px 0 -14px}dialog button{padding:10px 22px;margin:4px;background:#ffbad9}p{font:600 15px/1.6 system-ui;word-break:keep-all}#pop{position:fixed;pointer-events:none;color:#a02b64;font-size:26px;text-shadow:2px 2px white;left:50%;top:45%;transform:translateX(-50%);white-space:nowrap}
@@ -39,8 +39,8 @@ function fits(p,x,y){return x>=0&&y>=0&&x+p.w<=8&&y+p.h<=8&&indices(p,x,y).every
 function possible(p){return p&&board.some((_,i)=>fits(p,i%8,i>>3))}
 function deal(){hand=[0,1,2].map((_,i)=>make(Math.floor(Math.random()*shapes.length),(i*2+Math.floor(Math.random()*2))));if(!hand.some(possible)&&board.includes(null))hand[0]=make(5,0)}
 function fresh(){board=Array(64).fill(null);hand=[make(2,0),make(0,1),make(3,3)];points=lines=combo=0;sel=drag=preview=null;over=false;render()}
-function paint(){let ghost=[],ok=false;if(preview&&hand[sel]){let [x,y]=preview,p=hand[sel];ok=fits(p,x,y);if(x>=0&&y>=0&&x+p.w<=8&&y+p.h<=8)ghost=indices(p,x,y)}
-board.forEach((v,i)=>{let e=grid.children[i],show=ghost.includes(i);e.className=show?(ok?'piece preview':'bad'):v===null?'':'piece';e.style.setProperty('--p',colors[show?hand[sel].c:v]||'transparent')})}
+function paint(){let ghost=[],ok=false;if(preview&&hand[sel]){let [x,y]=preview,p=hand[sel];ok=fits(p,x,y);if(ok)ghost=indices(p,x,y)}
+board.forEach((v,i)=>{let e=grid.children[i],show=ghost.includes(i);e.className=show?'piece preview':v===null?'':'piece';e.style.setProperty('--p',colors[show?hand[sel].c:v]||'transparent')})}
 function render(){paint();$('#score').textContent=points;$('#best').textContent=best;$('#lines').textContent=lines;tray.replaceChildren();hand.forEach((p,j)=>{let b=document.createElement('button');tray.append(b);b.disabled=!p;b.setAttribute('aria-label','블록 '+(j+1));if(!p){b.textContent='♡';return}b.className=sel===j?'selected':'';let d=document.createElement('div');b.append(d);let side=Math.floor(Math.min((b.clientWidth-14)/p.w,(b.clientHeight-14)/p.h,b.clientWidth*.21));d.style.gridTemplateColumns='repeat('+p.w+','+side+'px)';d.style.gridAutoRows=side+'px';for(let [x,y] of p.dots){let e=document.createElement('i');e.className='piece';e.style.gridArea=(y+1)+' / '+(x+1);e.style.setProperty('--p',colors[p.c]);d.append(e)}
 b.onpointerdown=e=>{if(over)return;sel=j;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};b.setPointerCapture(e.pointerId);[...tray.children].forEach((a,k)=>a.classList.toggle('selected',k===j));msg.textContent='놓을 위치를 골라 주세요 ♥'}});
 msg.textContent=over?'게임 종료':sel===null?'블록을 끌거나 선택한 뒤 게임판을 눌러요':'놓을 위치를 골라 주세요 ♥'}
@@ -62,4 +62,5 @@ $('#help').onclick=()=>popup('how to play','블록을 끌어 놓거나, 블록�
 $('#sound').onclick=()=>{enabled=!enabled;$('#sound').textContent=enabled?'♫':'♪×';$('#sound').setAttribute('aria-pressed',enabled);beep(620)};
 for(let i=0;i<64;i++)grid.append(document.createElement('i'));fresh();window.onresize=()=>{drag=preview=null;render()}
 </script></html>
+
 
