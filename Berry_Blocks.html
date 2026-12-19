@@ -11,7 +11,7 @@ i.preview{opacity:.58;outline:2px dashed #75405e;outline-offset:-3px}
 nav{margin-top:10px}nav button{width:33%;aspect-ratio:1.42;display:grid;place-items:center;padding:5px;touch-action:none}nav button.selected{background:#ffbcd8;border-color:#ad3568}nav button:disabled{opacity:.55}nav div{display:grid;gap:1px;pointer-events:none}nav i{background:none}nav i.piece{border-width:1px;box-shadow:inset 2px 2px #fff9,inset -2px -2px #63285833}
 footer{justify-content:center;font:600 13px system-ui;padding:10px 0 4px;text-align:center;min-height:34px}
 dialog{background:#fff2f7;border:3px solid #70465e;color:inherit;width:min(310px,85vw);text-align:center;box-shadow:5px 5px #b481a6;padding:8px 8px 20px;overflow:visible}dialog::backdrop{background:#67486d50}dialog div{background:#dd76a3;color:white;line-height:32px}dialog canvas{width:80px;margin:-10px 0 -14px}dialog button{padding:10px 22px;margin:4px;background:#ffbad9}p{font:600 15px/1.6 system-ui;word-break:keep-all}#pop{position:fixed;pointer-events:none;color:#a02b64;font-size:26px;text-shadow:2px 2px white;left:50%;top:45%;transform:translateX(-50%);white-space:nowrap}
-</style>
+#lift{position:fixed;top:0;left:0;pointer-events:none;z-index:8;opacity:.84;filter:drop-shadow(0 5px 3px #60315342);will-change:transform}#lift i{position:absolute}nav button{cursor:grab}nav button.held div{opacity:.22}#grid i.preview{opacity:.48}body{overscroll-behavior:none}</style>
 <main><header><canvas data-art="berry"></canvas><b>berry blocks.exe</b><button id="sound" aria-label="효과음" aria-pressed="false">♪×</button><button id="help" aria-label="게임 방법">?</button><button id="reset" aria-label="다시 시작">↻</button></header>
 <section><div>SCORE<strong id="score">0</strong></div><div>♥ BEST<strong id="best">0</strong></div><canvas data-art="cat"></canvas><div>LINES<strong id="lines">0</strong></div></section>
 <div id="grid" aria-label="8 곱하기 8 게임판"></div><nav></nav><footer aria-live="polite"></footer></main><div id="pop"></div>
@@ -37,30 +37,57 @@ function beep(f){if(!enabled)return;try{audio??=new AudioContext();let o=audio.c
 function indices(p,x,y){return p.dots.map(([a,b])=>(y+b)*8+x+a)}
 function fits(p,x,y){return x>=0&&y>=0&&x+p.w<=8&&y+p.h<=8&&indices(p,x,y).every(i=>board[i]===null)}
 function possible(p){return p&&board.some((_,i)=>fits(p,i%8,i>>3))}
-function deal(){hand=[0,1,2].map((_,i)=>make(Math.floor(Math.random()*shapes.length),(i*2+Math.floor(Math.random()*2))));if(!hand.some(possible)&&board.includes(null))hand[0]=make(5,0)}
+function deal(){
+let pool=[],small=[5,4,7,2,10,11,12,13,3,8,0],pick=a=>a[Math.floor(Math.random()*a.length)];
+shapes.forEach((_,n)=>{let p=make(n,0),best=0,count=0;
+for(let y=0;y<=8-p.h;y++)for(let x=0;x<=8-p.w;x++){
+if(!fits(p,x,y))continue;count++;let ids=indices(p,x,y),filled=i=>board[i]!==null||ids.includes(i),score=0;
+for(let k=0;k<8;k++){let row=true,col=true;for(let j=0;j<8;j++){row&&=filled(8*k+j);col&&=filled(k+8*j)}score+=Number(row)+Number(col)}
+best=Math.max(best,score)}
+if(count)pool.push({n,best,size:p.dots.length})});
+let easy=pool.filter(v=>small.includes(v.n)),wins=pool.filter(v=>v.best>0),tight=board.filter(v=>v===null).length<24;
+let first=wins.length&&Math.random()<(tight?.95:.78)?pick(wins):pick(easy);
+let choices=[first];for(let i=1;i<3;i++){let options=(i===1||tight||Math.random()<.45)?easy:pool.filter(v=>v.size<=5);
+let unique=options.filter(v=>!choices.includes(v));choices.push(pick(unique.length?unique:options))}
+hand=choices.map((v,i)=>make(v.n,i*2+Math.floor(Math.random()*2)))}
 function fresh(){board=Array(64).fill(null);hand=[make(2,0),make(0,1),make(3,3)];points=lines=combo=0;sel=drag=preview=null;over=false;render()}
 function paint(){let ghost=[],ok=false;if(preview&&hand[sel]){let [x,y]=preview,p=hand[sel];ok=fits(p,x,y);if(ok)ghost=indices(p,x,y)}
 board.forEach((v,i)=>{let e=grid.children[i],show=ghost.includes(i);e.className=show?'piece preview':v===null?'':'piece';e.style.setProperty('--p',colors[show?hand[sel].c:v]||'transparent')})}
 function render(){paint();$('#score').textContent=points;$('#best').textContent=best;$('#lines').textContent=lines;tray.replaceChildren();hand.forEach((p,j)=>{let b=document.createElement('button');tray.append(b);b.disabled=!p;b.setAttribute('aria-label','블록 '+(j+1));if(!p){b.textContent='♡';return}b.className=sel===j?'selected':'';let d=document.createElement('div');b.append(d);let side=Math.floor(Math.min((b.clientWidth-14)/p.w,(b.clientHeight-14)/p.h,b.clientWidth*.21));d.style.gridTemplateColumns='repeat('+p.w+','+side+'px)';d.style.gridAutoRows=side+'px';for(let [x,y] of p.dots){let e=document.createElement('i');e.className='piece';e.style.gridArea=(y+1)+' / '+(x+1);e.style.setProperty('--p',colors[p.c]);d.append(e)}
-b.onpointerdown=e=>{if(over)return;sel=j;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};b.setPointerCapture(e.pointerId);[...tray.children].forEach((a,k)=>a.classList.toggle('selected',k===j));msg.textContent='놓을 위치를 골라 주세요 ♥'}});
+b.onpointerdown=e=>{if(over||drag)return;sel=j;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};b.setPointerCapture(e.pointerId);[...tray.children].forEach((a,k)=>a.classList.toggle('selected',k===j));msg.textContent='놓을 위치를 골라 주세요 ♥'}});
 msg.textContent=over?'게임 종료':sel===null?'블록을 끌거나 선택한 뒤 게임판을 눌러요':'놓을 위치를 골라 주세요 ♥'}
 function place(x,y){let p=hand[sel];preview=null;if(!p||!fits(p,x,y)){paint();msg.textContent='여기에는 놓을 수 없어요';return}
-indices(p,x,y).forEach(i=>board[i]=p.c);hand[sel]=null;sel=null;let clear=new Set(),n=0;
+let landed=indices(p,x,y);landed.forEach(i=>board[i]=p.c);hand[sel]=null;sel=null;let clear=new Set(),n=0;
 for(let a=0;a<8;a++)for(let vertical of [false,true]){let row=Array.from({length:8},(_,b)=>vertical?b*8+a:a*8+b);if(row.every(i=>board[i]!==null)){n++;row.forEach(i=>clear.add(i))}}
 clear.forEach(i=>board[i]=null);lines+=n;combo=n?combo+1:0;let gain=p.dots.length+10*n*n+5*Math.max(0,combo-1);points+=gain;beep(n?880:440);
 if(n){let pop=$('#pop');pop.textContent='♥ +'+gain+(combo>1?' COMBO ×'+combo:'');pop.animate([{opacity:1,top:'46%'},{opacity:0,top:'32%'}],{duration:850,fill:'forwards'})}
 if(points>best){best=points;try{localStorage.berryBlocksBest=best}catch{}}
-if(!hand.some(Boolean))deal();over=!hand.some(possible);render();if(over)popup('game over','더 놓을 곳이 없어요. '+points+'점, '+lines+'줄 완성!','다시 하기',fresh,false)}
-function target(e,moving){let r=grid.children[0].getBoundingClientRect(),p=hand[sel],s=grid.children[1].getBoundingClientRect().left-r.left;let x=Math.floor((e.clientX-r.left)/s),y=Math.floor((e.clientY-r.top)/s);if(x<0||x>7||y<0||y>7)return null;return [Math.max(0,Math.min(8-p.w,x-(moving?Math.floor(p.w/2):0))),Math.max(0,Math.min(8-p.h,y-(moving?Math.floor(p.h/2):0)))]}
-window.onpointermove=e=>{if(sel===null||over||modal.open)return;if(drag){if(drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true}preview=target(e,!!drag);paint()};
-window.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let moved=drag.moved;drag=null;preview=null;if(moved){let t=target(e,true);if(t)place(...t);else paint()}};
-window.onpointercancel=()=>{drag=preview=null;paint()};
+if(!hand.some(Boolean))deal();over=!hand.some(possible);render();if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(let i of landed)if(board[i]!==null)grid.children[i].animate([{transform:'scale(.92)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:155});if(over)popup('game over','더 놓을 곳이 없어요. '+points+'점, '+lines+'줄 완성!','다시 하기',fresh,false)}
+let lift=null;
+function release(){if(lift)lift.remove();lift=null;tray.querySelector('.held')?.classList.remove('held');drag=preview=null}
+function target(e,moving){
+let r=grid.children[0].getBoundingClientRect(),p=hand[sel],s=grid.children[1].getBoundingClientRect().left-r.left;
+let a=e.clientX-r.left,b=e.clientY-r.top;
+if(!moving){if(a<0||b<0||a>=8*s||b>=8*s)return null;return [Math.min(8-p.w,Math.floor(a/s)),Math.min(8-p.h,Math.floor(b/s))]}
+a-=p.w*s/2;b-=p.h*s/2;
+if(e.pointerType==='touch')b-=Math.min(58,s*1.2);
+if(!lift){lift=document.createElement('div');lift.id='lift';tray.children[sel].classList.add('held');
+for(let [x,y] of p.dots){let tile=document.createElement('i');tile.className='piece';tile.style.cssText='--p:'+colors[p.c]+';width:'+r.width+'px;height:'+r.height+'px;left:'+x*s+'px;top:'+y*s+'px';lift.append(tile)}document.body.append(lift)}
+let u=a/s,v=b/s,near=null,d=.91;
+for(let x=Math.floor(u);x<=Math.ceil(u);x++)for(let y=Math.floor(v);y<=Math.ceil(v);y++){let dist=Math.hypot(u-x,v-y);if(dist<d&&fits(p,x,y)){near=[x,y];d=dist}}
+if(near){a+=(near[0]*s-a)*.58;b+=(near[1]*s-b)*.58}
+lift.style.transform='translate3d('+(r.left+a)+'px,'+(r.top+b)+'px,0)';return near}
+window.onpointermove=e=>{if(sel===null||over||modal.open)return;if(drag){if(drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)drag.moved=true;if(!drag.moved)return}
+let next=target(e,!!drag);if(String(next)!==String(preview)){preview=next;paint()}};
+window.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let t=drag.moved?target(e,true):null;release();if(t)place(...t);else paint()};
+window.onpointercancel=window.onblur=()=>{release();paint()};
 grid.onpointerdown=e=>{if(sel===null||drag||over)return;let t=target(e,false);if(t)place(...t)};
 function popup(title,body,label,fn,cancel){$('h2').textContent=title;$('p').textContent=body;$('#yes').textContent=label;$('#no').hidden=!cancel;$('#yes').onclick=()=>{modal.close();fn()};modal.showModal()}
 $('#no').onclick=()=>modal.close();$('#reset').onclick=()=>popup('restart?','현재 점수가 초기화돼요. 최고 기록은 유지돼요.','다시 시작',fresh,true);
 $('#help').onclick=()=>popup('how to play','블록을 끌어 놓거나, 블록을 선택하고 놓을 자리의 왼쪽 위 칸을 눌러요. 가로나 세로로 한 줄을 채우면 사라져요. 여러 줄을 한 번에 지우거나 연속으로 지우면 보너스! 블록 세 개를 모두 쓰면 새 블록이 나와요.','확인',()=>{},false);
 $('#sound').onclick=()=>{enabled=!enabled;$('#sound').textContent=enabled?'♫':'♪×';$('#sound').setAttribute('aria-pressed',enabled);beep(620)};
-for(let i=0;i<64;i++)grid.append(document.createElement('i'));fresh();window.onresize=()=>{drag=preview=null;render()}
+for(let i=0;i<64;i++)grid.append(document.createElement('i'));fresh();window.onresize=()=>{release();render()}
 </script></html>
+
 
 
