@@ -1,0 +1,65 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Berry Blocks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ffedf5;color:#643b56;font:bold 15px Consolas,monospace;display:grid;justify-items:center;align-content:center;min-height:100svh;padding:16px 0;user-select:none}
+main{width:min(94vw,550px,max(345px,69svh));border:3px solid #70465e;padding:9px;background:#ffdae9;box-shadow:inset 3px 3px white,inset -4px -4px #db95b6,6px 6px #bd92af;border-radius:6px}
+header,section,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:6px}header{background:linear-gradient(90deg,#bc497c,#ea8ab2);padding:6px;color:white;font-size:clamp(16px,4.8vw,22px)}canvas{image-rendering:pixelated;width:30px}header b{flex:1}button{cursor:pointer;font:inherit;color:inherit;border:2px solid #84526e;background:#fff1f7;box-shadow:inset 2px 2px white,inset -3px -3px #dfa4be;touch-action:manipulation}button:active{box-shadow:inset 2px 2px #ca85a5}header button{color:#74405d;width:32px;height:31px;padding:0}section{padding:10px 5px;text-align:center}section div{flex:1;font-size:13px}strong{display:block;font-size:23px;color:#a5386a}section canvas{width:52px}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;gap:2px;background:#b4a2cf;padding:4px;border:3px solid #774969;box-shadow:0 2px white;touch-action:none;position:relative}
+i{display:block;background:#eeeaff;position:relative;pointer-events:none}#grid i:nth-child(3n){background:#ebe5fb}
+i.piece{background:var(--p)!important;border:2px solid #75405e99;box-shadow:inset 3px 3px #ffffff92,inset -3px -3px #63285830;border-radius:4px}
+.piece:before{content:"";position:absolute;top:14%;left:13%;width:21%;height:12%;background:#fff9}
+i.preview{opacity:.58;outline:2px dashed #75405e;outline-offset:-3px}i.bad{background:#ff9aaa!important}
+nav{margin-top:10px}nav button{width:33%;aspect-ratio:1.42;display:grid;place-items:center;padding:5px;touch-action:none}nav button.selected{background:#ffbcd8;border-color:#ad3568}nav button:disabled{opacity:.55}nav div{display:grid;gap:1px;pointer-events:none}nav i{background:none}nav i.piece{border-width:1px;box-shadow:inset 2px 2px #fff9,inset -2px -2px #63285833}
+footer{justify-content:center;font:600 13px system-ui;padding:10px 0 4px;text-align:center;min-height:34px}
+dialog{background:#fff2f7;border:3px solid #70465e;color:inherit;width:min(310px,85vw);text-align:center;box-shadow:5px 5px #b481a6;padding:8px 8px 20px;overflow:visible}dialog::backdrop{background:#67486d50}dialog div{background:#dd76a3;color:white;line-height:32px}dialog canvas{width:80px;margin:-10px 0 -14px}dialog button{padding:10px 22px;margin:4px;background:#ffbad9}p{font:600 15px/1.6 system-ui;word-break:keep-all}#pop{position:fixed;pointer-events:none;color:#a02b64;font-size:26px;text-shadow:2px 2px white;left:50%;top:45%;transform:translateX(-50%);white-space:nowrap}
+</style>
+<main><header><canvas data-art="berry"></canvas><b>berry blocks.exe</b><button id="sound" aria-label="효과음" aria-pressed="false">♪×</button><button id="help" aria-label="게임 방법">?</button><button id="reset" aria-label="다시 시작">↻</button></header>
+<section><div>SCORE<strong id="score">0</strong></div><div>♥ BEST<strong id="best">0</strong></div><canvas data-art="cat"></canvas><div>LINES<strong id="lines">0</strong></div></section>
+<div id="grid" aria-label="8 곱하기 8 게임판"></div><nav></nav><footer aria-live="polite"></footer></main><div id="pop"></div>
+<dialog><div>♥ ♥ <canvas data-art="bow"></canvas> ♥ ♥</div><h2></h2><p></p><button id="yes"></button><button id="no">취소</button></dialog>
+<script>
+const sprites={
+berry:['....g..g....','..ggGggGgg..','...GggggG...','.kkggGGggkk.','kpppggggpppk','kpwwpppppppk','kpwppyppyppr','kppypppppppr','.rppppypppr.','.rppypppypr.','..rppppppr..','...rrpprr...','.....rr.....'],
+bow:['.kkkkk.........kkkkk.','kwwpppkk.....kkpppwwk','kwppppppk...kppppppwk','kppprrpppkkkppprrpppk','kppppprrkwwwkrrpppppk','kppppprrkpppkrrpppppk','kppprrppkpppkpprrpppk','.kkpppkkkrrrkkkpppkk.','..kkkkppk...kppkkkk..','.kpppppk.....kpppppk.','krrrrkk.......kkrrrrk','.kkkk...........kkkk.'],
+cat:['..kk..........kk..','..kwkk......kkwk..','..kwwpkkkkkkpwwk..','..kwpwwwwwwwpppk..','.kwwwwwwwwppkpPpk.','.kwwwwwwwwppppppk.','kwwwwwwwwwwwwwwwwk','kwwwwkwwwwwwkwwwwk','kwwwwkwwwwwwkwwwwk','kwPPwwwwkkwwwwPPwk','.kwwwwwkwwkwwwwwk.','..kkwwwwwwwwwwkk..','...kkkkkkkkkkkk...'],
+heart:['.hh.hh.','hhhhhhh','hhhhhhh','.hhhhh.','..hhh..','...h...']};
+const pal={k:'#683b57',p:'#ff8eb6',P:'#ffc4cf',r:'#c64c79',g:'#58996b',G:'#b5ec86',w:'#fffdf6',y:'#fff3a9',h:'#f6d4e5'};
+function stamp(c,n,x,y,s){sprites[n].forEach((row,j)=>[...row].forEach((v,i)=>{if(pal[v]){c.fillStyle=pal[v];c.fillRect(x+i*s,y+j*s,s,s)}}))}
+document.querySelectorAll('[data-art]').forEach(el=>{let n=el.dataset.art;el.width=sprites[n][0].length;el.height=sprites[n].length;stamp(el.getContext('2d'),n,0,0,1)});
+let tile=document.createElement('canvas');tile.width=tile.height=84;let pen=tile.getContext('2d');stamp(pen,'heart',10,10,3);stamp(pen,'heart',52,52,3);document.body.style.backgroundImage='url('+tile.toDataURL()+')';
+
+const $=s=>document.querySelector(s),grid=$('#grid'),tray=$('nav'),msg=$('footer'),modal=$('dialog');
+const colors=['#ff90b9','#80dbc4','#ffcf74','#bfa1f4','#86cafa','#ffac90'];
+const shapes=['11/11','111/010','10/10/11','111','11','1','1111','1/1/1','1/1','1/1/1/1','01/11','11/10','11/01','10/11','111/100','111/001','01/01/11','11/11/11','011/110','110/011','010/111','10/11/10','01/11/01','111/111','11111','1/1/1/1/1'];
+function make(n,c){let rows=shapes[n].split('/'),dots=[];rows.forEach((r,y)=>[...r].forEach((v,x)=>{if(+v)dots.push([x,y])}));return {w:rows[0].length,h:rows.length,dots,c}}
+let board,hand,points,lines,combo,sel,drag,over,best=0,audio,enabled=false,preview=null;
+try{best=+localStorage.berryBlocksBest||0}catch{}
+function beep(f){if(!enabled)return;try{audio??=new AudioContext();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.07;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.17);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.18)}catch{}}
+function indices(p,x,y){return p.dots.map(([a,b])=>(y+b)*8+x+a)}
+function fits(p,x,y){return x>=0&&y>=0&&x+p.w<=8&&y+p.h<=8&&indices(p,x,y).every(i=>board[i]===null)}
+function possible(p){return p&&board.some((_,i)=>fits(p,i%8,i>>3))}
+function deal(){hand=[0,1,2].map((_,i)=>make(Math.floor(Math.random()*shapes.length),(i*2+Math.floor(Math.random()*2))));if(!hand.some(possible)&&board.includes(null))hand[0]=make(5,0)}
+function fresh(){board=Array(64).fill(null);hand=[make(2,0),make(0,1),make(3,3)];points=lines=combo=0;sel=drag=preview=null;over=false;render()}
+function paint(){let ghost=[],ok=false;if(preview&&hand[sel]){let [x,y]=preview,p=hand[sel];ok=fits(p,x,y);if(x>=0&&y>=0&&x+p.w<=8&&y+p.h<=8)ghost=indices(p,x,y)}
+board.forEach((v,i)=>{let e=grid.children[i],show=ghost.includes(i);e.className=show?(ok?'piece preview':'bad'):v===null?'':'piece';e.style.setProperty('--p',colors[show?hand[sel].c:v]||'transparent')})}
+function render(){paint();$('#score').textContent=points;$('#best').textContent=best;$('#lines').textContent=lines;tray.replaceChildren();hand.forEach((p,j)=>{let b=document.createElement('button');tray.append(b);b.disabled=!p;b.setAttribute('aria-label','블록 '+(j+1));if(!p){b.textContent='♡';return}b.className=sel===j?'selected':'';let d=document.createElement('div');b.append(d);let side=Math.floor(Math.min((b.clientWidth-14)/p.w,(b.clientHeight-14)/p.h,b.clientWidth*.21));d.style.gridTemplateColumns='repeat('+p.w+','+side+'px)';d.style.gridAutoRows=side+'px';for(let [x,y] of p.dots){let e=document.createElement('i');e.className='piece';e.style.gridArea=(y+1)+' / '+(x+1);e.style.setProperty('--p',colors[p.c]);d.append(e)}
+b.onpointerdown=e=>{if(over)return;sel=j;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};b.setPointerCapture(e.pointerId);[...tray.children].forEach((a,k)=>a.classList.toggle('selected',k===j));msg.textContent='놓을 위치를 골라 주세요 ♥'}});
+msg.textContent=over?'게임 종료':sel===null?'블록을 끌거나 선택한 뒤 게임판을 눌러요':'놓을 위치를 골라 주세요 ♥'}
+function place(x,y){let p=hand[sel];preview=null;if(!p||!fits(p,x,y)){paint();msg.textContent='여기에는 놓을 수 없어요';return}
+indices(p,x,y).forEach(i=>board[i]=p.c);hand[sel]=null;sel=null;let clear=new Set(),n=0;
+for(let a=0;a<8;a++)for(let vertical of [false,true]){let row=Array.from({length:8},(_,b)=>vertical?b*8+a:a*8+b);if(row.every(i=>board[i]!==null)){n++;row.forEach(i=>clear.add(i))}}
+clear.forEach(i=>board[i]=null);lines+=n;combo=n?combo+1:0;let gain=p.dots.length+10*n*n+5*Math.max(0,combo-1);points+=gain;beep(n?880:440);
+if(n){let pop=$('#pop');pop.textContent='♥ +'+gain+(combo>1?' COMBO ×'+combo:'');pop.animate([{opacity:1,top:'46%'},{opacity:0,top:'32%'}],{duration:850,fill:'forwards'})}
+if(points>best){best=points;try{localStorage.berryBlocksBest=best}catch{}}
+if(!hand.some(Boolean))deal();over=!hand.some(possible);render();if(over)popup('game over','더 놓을 곳이 없어요. '+points+'점, '+lines+'줄 완성!','다시 하기',fresh,false)}
+function target(e,moving){let r=grid.children[0].getBoundingClientRect(),p=hand[sel],s=grid.children[1].getBoundingClientRect().left-r.left;let x=Math.floor((e.clientX-r.left)/s),y=Math.floor((e.clientY-r.top)/s);if(x<0||x>7||y<0||y>7)return null;return [Math.max(0,Math.min(8-p.w,x-(moving?Math.floor(p.w/2):0))),Math.max(0,Math.min(8-p.h,y-(moving?Math.floor(p.h/2):0)))]}
+window.onpointermove=e=>{if(sel===null||over||modal.open)return;if(drag){if(drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true}preview=target(e,!!drag);paint()};
+window.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let moved=drag.moved;drag=null;preview=null;if(moved){let t=target(e,true);if(t)place(...t);else paint()}};
+window.onpointercancel=()=>{drag=preview=null;paint()};
+grid.onpointerdown=e=>{if(sel===null||drag||over)return;let t=target(e,false);if(t)place(...t)};
+function popup(title,body,label,fn,cancel){$('h2').textContent=title;$('p').textContent=body;$('#yes').textContent=label;$('#no').hidden=!cancel;$('#yes').onclick=()=>{modal.close();fn()};modal.showModal()}
+$('#no').onclick=()=>modal.close();$('#reset').onclick=()=>popup('restart?','현재 점수가 초기화돼요. 최고 기록은 유지돼요.','다시 시작',fresh,true);
+$('#help').onclick=()=>popup('how to play','블록을 끌어 놓거나, 블록을 선택하고 놓을 자리의 왼쪽 위 칸을 눌러요. 가로나 세로로 한 줄을 채우면 사라져요. 여러 줄을 한 번에 지우거나 연속으로 지우면 보너스! 블록 세 개를 모두 쓰면 새 블록이 나와요.','확인',()=>{},false);
+$('#sound').onclick=()=>{enabled=!enabled;$('#sound').textContent=enabled?'♫':'♪×';$('#sound').setAttribute('aria-pressed',enabled);beep(620)};
+for(let i=0;i<64;i++)grid.append(document.createElement('i'));fresh();window.onresize=()=>{drag=preview=null;render()}
+</script></html>
+
